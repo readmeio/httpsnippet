@@ -10,6 +10,7 @@ import { format as urlFormat, parse as urlParse } from 'url';
 import { stringify as queryStringify } from 'qs';
 
 import { getHeaderName } from './helpers/headers.js';
+import { buildQuery } from './helpers/query.js';
 import { reducer } from './helpers/reducer.js';
 import { targets } from './targets/index.js';
 
@@ -42,6 +43,8 @@ export interface RequestExtras {
     paramsObj?: ReducedHelperObject;
   };
   queryObj: ReducedHelperObject;
+  /** Percent-encoded query segments with an empty HAR name. Not part of `queryObj`. */
+  rawQuery: string[];
   uriObj: UrlWithParsedQuery;
 }
 
@@ -67,12 +70,6 @@ export type Options = Merge<CodeBuilderOptions, Record<string, any>>;
 export interface HTTPSnippetOptions {
   harIsAlreadyEncoded?: boolean;
 }
-
-/**
- * Percent-encode a string per RFC 3986, matching how `qs` encodes query string values.
- */
-const encodeRFC3986 = (value: string) =>
-  encodeURIComponent(value).replace(/[!'()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
 
 const isHarEntry = (value: any): value is HarEntry =>
   typeof value === 'object' &&
@@ -167,28 +164,11 @@ export class HTTPSnippet {
       fullUrl: '',
       uriObj: {} as UrlWithParsedQuery,
       queryObj: {},
+      rawQuery: [],
       headersObj: {},
       cookiesObj: {},
       allHeaders: {},
     };
-
-    // A query string entry with an empty name is a raw query string segment, written to the URL
-    // as-is with no `name=` part. OpenAPI 3.2 `in: querystring` parameters with a media type other
-    // than `application/x-www-form-urlencoded` (like `application/json`) serialize this way.
-    const rawQuerySegments: string[] = [];
-    const namedQueryString: HarRequest['queryString'] = [];
-    request.queryString?.forEach(param => {
-      if (param.name !== '') {
-        namedQueryString.push(param);
-      } else if (param.value) {
-        rawQuerySegments.push(options.harIsAlreadyEncoded ? param.value : encodeRFC3986(param.value));
-      }
-    });
-
-    // construct query objects
-    if (namedQueryString.length) {
-      request.queryObj = namedQueryString.reduce(reducer, {});
-    }
 
     // construct headers objects
     if (request?.headers.length) {
@@ -317,34 +297,28 @@ export class HTTPSnippet {
 
     const urlWithParsedQuery = urlParse(request.url, true, true); //?
 
-    // query string key/value pairs in with literal querystrings containd within the url
-    request.queryObj = {
-      ...request.queryObj,
-      ...(urlWithParsedQuery.query as ReducedHelperObject),
-    }; //?
+    // Named params stay in `queryObj`. Nameless entries and valueless URL
+    // segments are raw, and a segment listed in both places is kept once.
+    const { queryObj, rawQuery } = buildQuery(
+      request.queryString,
+      urlWithParsedQuery.search,
+      Boolean(options.harIsAlreadyEncoded),
+    );
 
     // reset uriObj values for a clean url
     const search = [
-      queryStringify(request.queryObj, {
+      queryStringify(queryObj, {
         indices: false,
         ...(options.harIsAlreadyEncoded ? { encode: false } : {}),
       }),
-      ...rawQuerySegments,
+      ...rawQuery,
     ]
       .filter(Boolean)
       .join('&');
 
-    // A raw query string segment can't be expressed as a key/value map, so when there is one the
-    // entire query string lives in the URL: `url` keeps it and `queryObj` is emptied. Targets that
-    // hand `queryObj` to a client library's params option then send the URL as-is.
-    const hasRawQuery = rawQuerySegments.length > 0;
-    if (hasRawQuery) {
-      request.queryObj = {};
-    }
-
     const uriObj = {
       ...urlWithParsedQuery,
-      query: request.queryObj,
+      query: queryObj,
       search,
       path: search ? `${urlWithParsedQuery.pathname}?${search}` : urlWithParsedQuery.pathname,
     };
@@ -354,24 +328,19 @@ export class HTTPSnippet {
       ...uriObj,
     });
 
-    // `href` otherwise holds the original HAR URL, which doesn't have the raw segment.
-    if (hasRawQuery) {
-      uriObj.href = fullUrl;
-    }
-
-    // keep the base url clean of queryString, unless it has a raw segment (see above)
-    const url = hasRawQuery
-      ? fullUrl
-      : urlFormat({
-          ...urlWithParsedQuery,
-          query: null,
-          search: null,
-        });
+    // keep the base url clean of queryString
+    const url = urlFormat({
+      ...urlWithParsedQuery,
+      query: null,
+      search: null,
+    });
 
     return {
       ...request,
       allHeaders,
       fullUrl,
+      queryObj,
+      rawQuery,
       url,
       uriObj,
     };

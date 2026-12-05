@@ -217,10 +217,11 @@ describe('HTTPSnippet', () => {
 
         const request = snippet.requests[0];
         expect(request.fullUrl).toBe(`https://httpbin.org/anything?${encoded}`);
-        expect(request.url).toBe(`https://httpbin.org/anything?${encoded}`);
+        expect(request.url).toBe('https://httpbin.org/anything');
         expect(request.queryObj).toStrictEqual({});
+        expect(request.rawQuery).toStrictEqual([encoded]);
         expect(request.uriObj).toMatchObject({
-          href: `https://httpbin.org/anything?${encoded}`,
+          href: 'https://httpbin.org/anything',
           path: `/anything?${encoded}`,
           query: {},
           search: encoded,
@@ -236,7 +237,10 @@ describe('HTTPSnippet', () => {
 
         snippet.convert('node');
 
-        expect(snippet.requests[0].fullUrl).toBe(`https://httpbin.org/anything?${encoded}`);
+        const request = snippet.requests[0];
+        expect(request.fullUrl).toBe(`https://httpbin.org/anything?${encoded}`);
+        expect(request.rawQuery).toStrictEqual([encoded]);
+        expect(request.url).toBe('https://httpbin.org/anything');
       });
 
       it('should join a nameless entry with other query parameters', () => {
@@ -253,8 +257,28 @@ describe('HTTPSnippet', () => {
 
         const request = snippet.requests[0];
         expect(request.fullUrl).toBe('https://httpbin.org/anything?foo=bar&key=value&%24.a.b%5B1%3A1%5D');
-        expect(request.url).toBe(request.fullUrl);
-        expect(request.queryObj).toStrictEqual({});
+        expect(request.url).toBe('https://httpbin.org/anything');
+        expect(request.queryObj).toStrictEqual({ foo: 'bar', key: 'value' });
+        expect(request.rawQuery).toStrictEqual(['%24.a.b%5B1%3A1%5D']);
+      });
+
+      it('should join a plaintext nameless entry with other query parameters', () => {
+        const snippet = new HTTPSnippet({
+          method: 'GET',
+          url: 'https://httpbin.org/anything?key=value',
+          queryString: [
+            { name: 'foo', value: 'bar' },
+            { name: '', value: 'helloworld' },
+          ],
+        } as Request);
+
+        snippet.convert('node');
+
+        const request = snippet.requests[0];
+        expect(request.fullUrl).toBe('https://httpbin.org/anything?foo=bar&key=value&helloworld');
+        expect(request.url).toBe('https://httpbin.org/anything');
+        expect(request.queryObj).toStrictEqual({ foo: 'bar', key: 'value' });
+        expect(request.rawQuery).toStrictEqual(['helloworld']);
       });
 
       it('should ignore a nameless entry with an empty value', () => {
@@ -273,6 +297,98 @@ describe('HTTPSnippet', () => {
         expect(request.fullUrl).toBe('https://httpbin.org/anything?foo=bar');
         expect(request.url).toBe('https://httpbin.org/anything');
         expect(request.queryObj).toStrictEqual({ foo: 'bar' });
+        expect(request.rawQuery).toStrictEqual([]);
+      });
+
+      it('should keep repeated named params in queryObj beside a raw segment', () => {
+        const snippet = new HTTPSnippet({
+          method: 'GET',
+          url: 'https://httpbin.org/anything',
+          queryString: [
+            { name: 'id', value: '1' },
+            { name: 'id', value: '2' },
+            { name: '', value: '{"a":1}' },
+          ],
+        } as Request);
+
+        snippet.convert('node');
+
+        const request = snippet.requests[0];
+        expect(request.queryObj).toStrictEqual({ id: ['1', '2'] });
+        expect(request.rawQuery).toStrictEqual(['%7B%22a%22%3A1%7D']);
+        expect(request.url).toBe('https://httpbin.org/anything');
+        expect(request.fullUrl).toBe('https://httpbin.org/anything?id=1&id=2&%7B%22a%22%3A1%7D');
+      });
+
+      it('should keep one copy when the raw segment is on the URL and in queryString', () => {
+        const segment = '%7B%22a%22%3A1%7D';
+        const snippet = new HTTPSnippet(
+          {
+            method: 'GET',
+            url: `https://httpbin.org/anything?foo=bar&${segment}`,
+            queryString: [
+              { name: 'foo', value: 'bar' },
+              { name: '', value: segment },
+            ],
+          } as Request,
+          { harIsAlreadyEncoded: true },
+        );
+
+        snippet.convert('node');
+
+        const request = snippet.requests[0];
+        expect(request.queryObj).toStrictEqual({ foo: 'bar' });
+        expect(request.rawQuery).toStrictEqual([segment]);
+        expect(request.fullUrl).toBe(`https://httpbin.org/anything?foo=bar&${segment}`);
+      });
+
+      it('should treat a valueless URL segment as a raw segment when queryString does not list it', () => {
+        const segment = '%7B%22a%22%3A1%7D';
+        const snippet = new HTTPSnippet({
+          method: 'GET',
+          url: `https://httpbin.org/anything?id=1&${segment}`,
+          queryString: [],
+        } as Request);
+
+        snippet.convert('node');
+
+        const request = snippet.requests[0];
+        expect(request.queryObj).toStrictEqual({ id: '1' });
+        expect(request.rawQuery).toStrictEqual([segment]);
+        expect(request.fullUrl).toBe(`https://httpbin.org/anything?id=1&${segment}`);
+      });
+
+      it('should keep a valued param beside a valueless segment of the same name', () => {
+        const snippet = new HTTPSnippet({
+          method: 'GET',
+          url: 'https://httpbin.org/anything?foo=bar&foo',
+          queryString: [],
+        } as Request);
+
+        snippet.convert('node');
+
+        const request = snippet.requests[0];
+        expect(request.queryObj).toStrictEqual({ foo: 'bar' });
+        expect(request.rawQuery).toStrictEqual(['foo']);
+        expect(request.fullUrl).toBe('https://httpbin.org/anything?foo=bar&foo');
+      });
+
+      it('should match a raw URL segment whose percent-encoding differs only by hex case', () => {
+        const snippet = new HTTPSnippet(
+          {
+            method: 'GET',
+            url: 'https://httpbin.org/anything?%7b%22a%22%3a1%7d',
+            queryString: [{ name: '', value: '%7B%22a%22%3A1%7D' }],
+          } as Request,
+          { harIsAlreadyEncoded: true },
+        );
+
+        snippet.convert('node');
+
+        const request = snippet.requests[0];
+        expect(request.rawQuery).toStrictEqual(['%7B%22a%22%3A1%7D']);
+        expect(request.queryObj).toStrictEqual({});
+        expect(request.fullUrl).toBe('https://httpbin.org/anything?%7B%22a%22%3A1%7D');
       });
     });
 

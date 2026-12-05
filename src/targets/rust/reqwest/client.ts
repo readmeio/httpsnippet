@@ -10,6 +10,7 @@
 import type { Client } from '../../index.js';
 
 import { CodeBuilder } from '../../../helpers/code-builder';
+import { paramsForClient } from '../../../helpers/query';
 import { literalRepresentation } from '../helpers';
 
 export const reqwest: Client = {
@@ -20,7 +21,7 @@ export const reqwest: Client = {
     description: 'reqwest HTTP library',
     extname: '.rs',
   },
-  convert: ({ queryObj, url, postData, allHeaders, method }, options) => {
+  convert: ({ queryObj, rawQuery, url, fullUrl, postData, allHeaders, method }, options) => {
     const opts = {
       indent: '    ',
       pretty: true,
@@ -31,6 +32,7 @@ export const reqwest: Client = {
 
     // start snippet
     const { push, blank, join, pushToLast, unshift } = new CodeBuilder({ indent: opts.indent });
+    const { url: requestUrl, query } = paramsForClient({ url, fullUrl, queryObj, rawQuery });
 
     // import reqwest
     push('use reqwest;', indentLevel);
@@ -42,16 +44,16 @@ export const reqwest: Client = {
     indentLevel += 1;
 
     // add url
-    push(`let url = "${url}";`, indentLevel);
+    push(`let url = "${requestUrl}";`, indentLevel);
     blank();
 
     let hasQuery = false;
     // construct query string
-    if (Object.keys(queryObj).length) {
+    if (Object.keys(query).length) {
       hasQuery = true;
       push('let querystring = [', indentLevel);
       indentLevel += 1;
-      for (const [key, value] of Object.entries(queryObj)) {
+      for (const [key, value] of Object.entries(query)) {
         if (Array.isArray(value)) {
           for (const v of value) {
             push(`("${key}", "${decodeURIComponent(v)}"),`, indentLevel);

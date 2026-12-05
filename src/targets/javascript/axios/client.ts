@@ -12,6 +12,7 @@ import type { Client } from '../../index.js';
 import stringifyObject from 'stringify-object';
 
 import { CodeBuilder } from '../../../helpers/code-builder.js';
+import { paramsForClient } from '../../../helpers/query.js';
 
 export const axios: Client = {
   info: {
@@ -22,24 +23,25 @@ export const axios: Client = {
     extname: '.js',
     installation: () => 'npm install axios --save',
   },
-  convert: ({ allHeaders, method, url, queryObj, postData }, options) => {
+  convert: ({ allHeaders, method, url, fullUrl, queryObj, rawQuery, postData }, options) => {
     const opts = {
       indent: '  ',
       ...options,
     };
 
     const { blank, push, join, addPostProcessor } = new CodeBuilder({ indent: opts.indent });
+    const { url: requestUrl, query } = paramsForClient({ url, fullUrl, queryObj, rawQuery });
 
     push("import axios from 'axios';");
     blank();
 
     const requestOptions: Record<string, any> = {
       method,
-      url,
+      url: requestUrl,
     };
 
-    if (Object.keys(queryObj).length) {
-      requestOptions.params = queryObj;
+    if (Object.keys(query).length) {
+      requestOptions.params = query;
     }
 
     if (Object.keys(allHeaders).length) {
