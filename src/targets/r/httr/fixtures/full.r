@@ -4,7 +4,8 @@ url <- "https://httpbin.org/anything"
 
 queryString <- list(
   foo = "bar,baz",
-  baz = "abc"
+  baz = "abc",
+  key = "value"
 )
 
 payload <- "foo=bar"

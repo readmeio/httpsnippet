@@ -80,7 +80,7 @@ describe('request validation', () => {
             try {
               const options: HTTPSnippetOptions = {};
 
-              if (fixture === 'query-encoded') {
+              if (fixture === 'query-encoded' || fixture === 'query-nameless') {
                 // Query strings in this HAR are already escaped.
                 options.harIsAlreadyEncoded = true;
               }

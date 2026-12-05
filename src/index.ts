@@ -10,6 +10,7 @@ import { format as urlFormat, parse as urlParse } from 'url';
 import { stringify as queryStringify } from 'qs';
 
 import { getHeaderName } from './helpers/headers.js';
+import { buildQuery } from './helpers/query.js';
 import { reducer } from './helpers/reducer.js';
 import { targets } from './targets/index.js';
 
@@ -42,6 +43,8 @@ export interface RequestExtras {
     paramsObj?: ReducedHelperObject;
   };
   queryObj: ReducedHelperObject;
+  /** Percent-encoded query segments with an empty HAR name. Not part of `queryObj`. */
+  rawQuery: string[];
   uriObj: UrlWithParsedQuery;
 }
 
@@ -161,15 +164,11 @@ export class HTTPSnippet {
       fullUrl: '',
       uriObj: {} as UrlWithParsedQuery,
       queryObj: {},
+      rawQuery: [],
       headersObj: {},
       cookiesObj: {},
       allHeaders: {},
     };
-
-    // construct query objects
-    if (request?.queryString.length) {
-      request.queryObj = request.queryString.reduce(reducer, {});
-    }
 
     // construct headers objects
     if (request?.headers.length) {
@@ -298,31 +297,36 @@ export class HTTPSnippet {
 
     const urlWithParsedQuery = urlParse(request.url, true, true); //?
 
-    // query string key/value pairs in with literal querystrings containd within the url
-    request.queryObj = {
-      ...request.queryObj,
-      ...(urlWithParsedQuery.query as ReducedHelperObject),
-    }; //?
+    // Named params stay in `queryObj`. Nameless entries and valueless URL
+    // segments are raw, and a segment listed in both places is kept once.
+    const { queryObj, rawQuery } = buildQuery(
+      request.queryString,
+      urlWithParsedQuery.search,
+      Boolean(options.harIsAlreadyEncoded),
+    );
 
     // reset uriObj values for a clean url
-    let search: string;
-    if (options.harIsAlreadyEncoded) {
-      search = queryStringify(request.queryObj, {
-        encode: false,
+    const search = [
+      queryStringify(queryObj, {
         indices: false,
-      });
-    } else {
-      search = queryStringify(request.queryObj, {
-        indices: false,
-      });
-    }
+        ...(options.harIsAlreadyEncoded ? { encode: false } : {}),
+      }),
+      ...rawQuery,
+    ]
+      .filter(Boolean)
+      .join('&');
 
     const uriObj = {
       ...urlWithParsedQuery,
-      query: request.queryObj,
+      query: queryObj,
       search,
       path: search ? `${urlWithParsedQuery.pathname}?${search}` : urlWithParsedQuery.pathname,
     };
+
+    const fullUrl = urlFormat({
+      ...urlWithParsedQuery,
+      ...uriObj,
+    });
 
     // keep the base url clean of queryString
     const url = urlFormat({
@@ -331,15 +335,12 @@ export class HTTPSnippet {
       search: null,
     });
 
-    const fullUrl = urlFormat({
-      ...urlWithParsedQuery,
-      ...uriObj,
-    });
-
     return {
       ...request,
       allHeaders,
       fullUrl,
+      queryObj,
+      rawQuery,
       url,
       uriObj,
     };

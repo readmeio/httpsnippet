@@ -26,5 +26,16 @@ runCustomFixtures({
       options: {},
       expected: 'query-two-params.r',
     },
+    {
+      it: 'should include a query param that is only present on the URL',
+      input: {
+        method: 'GET',
+        url: 'https://httpbin.org/anything?foo=bar',
+        httpVersion: 'HTTP/1.1',
+        queryString: [],
+      } as Request,
+      options: {},
+      expected: 'query-url-only.r',
+    },
   ],
 });

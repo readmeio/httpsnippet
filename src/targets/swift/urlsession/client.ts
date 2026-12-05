@@ -25,7 +25,7 @@ export const urlsession: Client<UrlsessionOptions> = {
     description: "Foundation's URLSession request",
     extname: '.swift',
   },
-  convert: ({ allHeaders, postData, uriObj, queryObj, method }, options) => {
+  convert: ({ allHeaders, postData, uriObj, queryObj, rawQuery, fullUrl, method }, options) => {
     const opts = {
       indent: '  ',
       pretty: true,
@@ -109,9 +109,11 @@ export const urlsession: Client<UrlsessionOptions> = {
       }
     }
 
-    push(`let url = URL(string: "${uriObj.href}")!`);
+    // `href` is the original HAR URL and does not include raw segments. `fullUrl` does.
+    const requestUrl = rawQuery.length ? fullUrl : uriObj.href;
+    push(`let url = URL(string: "${requestUrl}")!`);
 
-    const queries = queryObj ? Object.entries(queryObj) : [];
+    const queries = rawQuery.length ? [] : Object.entries(queryObj);
     if (queries.length < 1) {
       push('var request = URLRequest(url: url)');
     } else {

@@ -35,7 +35,7 @@ export const httpie: Client<HttpieOptions> = {
     extname: '.sh',
     installation: () => 'brew install httpie',
   },
-  convert: ({ allHeaders, postData, queryObj, fullUrl, method, url }, options) => {
+  convert: ({ allHeaders, postData, queryObj, rawQuery, fullUrl, method, url }, options) => {
     const opts = {
       body: false,
       cert: false,
@@ -97,8 +97,11 @@ export const httpie: Client<HttpieOptions> = {
       flags.push(`--timeout=${opts.timeout}`);
     }
 
+    // A raw segment cannot be written as an HTTPie `name==value` pair. The finished URL has it.
+    const expandQuery = opts.queryParams && rawQuery.length === 0;
+
     // construct query params
-    if (opts.queryParams) {
+    if (expandQuery) {
       Object.keys(queryObj).forEach(name => {
         const value = queryObj[name];
 
@@ -133,7 +136,7 @@ export const httpie: Client<HttpieOptions> = {
     }
 
     const cliFlags = flags.length ? `${flags.join(' ')} ` : '';
-    url = quote(opts.queryParams ? url : fullUrl);
+    url = quote(expandQuery ? url : fullUrl);
     unshift(`http ${cliFlags}${method} ${url}`);
 
     if (raw && postData.text) {
