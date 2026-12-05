@@ -3,6 +3,14 @@ import type { Client } from '../../index.js';
 import { CodeBuilder } from '../../../helpers/code-builder';
 import { escapeForSingleQuotes } from '../../../helpers/escape';
 
+const safeDecode = (value: string) => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+};
+
 export const faraday: Client = {
   info: {
     key: 'faraday',
@@ -79,6 +87,24 @@ export const faraday: Client = {
         push(`  req.params['${name}'] = '${value}'`);
       }
     });
+
+    // A raw query string segment (a HAR query string entry with an empty name) empties `queryObj`
+    // and leaves the whole query string in `uriObj.search`. Faraday rebuilds the query string from
+    // `req.params` and drops one that's in the request path, so each piece goes through
+    // `req.params`. A `nil` value has Faraday write the name alone, with no `=`.
+    if (!Object.keys(queryObj).length && uriObj.search) {
+      uriObj.search.split('&').forEach(segment => {
+        const separator = segment.indexOf('=');
+        if (separator === -1) {
+          push(`  req.params['${escapeForSingleQuotes(safeDecode(segment))}'] = nil`);
+          return;
+        }
+
+        const name = escapeForSingleQuotes(safeDecode(segment.slice(0, separator)));
+        const value = escapeForSingleQuotes(safeDecode(segment.slice(separator + 1)));
+        push(`  req.params['${name}'] = '${value}'`);
+      });
+    }
 
     switch (postData.mimeType) {
       case 'application/x-www-form-urlencoded':

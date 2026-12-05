@@ -21,7 +21,7 @@ export const httr: Client = {
     description: 'httr: Tools for Working with URLs and HTTP',
     extname: '.r',
   },
-  convert: ({ url, queryObj, queryString, postData, allHeaders, method }) => {
+  convert: ({ url, queryObj, postData, allHeaders, method }) => {
     // Start snippet
     const { push, blank, join } = new CodeBuilder();
 
@@ -38,10 +38,10 @@ export const httr: Client = {
     delete queryObj.key;
 
     const queryCount = Object.keys(qs).length;
-    if (queryString.length === 1) {
+    if (queryCount === 1) {
       push(`queryString <- list(${Object.keys(qs)} = "${Object.values(qs).toString()}")`);
       blank();
-    } else if (queryString.length > 1) {
+    } else if (queryCount > 1) {
       push('queryString <- list(');
 
       Object.keys(qs).forEach((query, i) => {
@@ -116,7 +116,7 @@ export const httr: Client = {
       request += ', body = payload';
     }
 
-    if (queryString.length) {
+    if (queryCount) {
       request += ', query = queryString';
     }
 

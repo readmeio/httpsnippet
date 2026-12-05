@@ -188,6 +188,7 @@ There are some major differences between this library and the [httpsnippet](http
 - Does not do any HAR schema validation. It's just assumed that the HAR you're supplying to the library is already valid.
 - The main `HTTPSnippet` export contains an `options` argument for an `harIsAlreadyEncoded` option for disabling [escaping](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/encodeURIComponent) of cookies and query strings in URLs.
   - We added this because all HARs that we interact with already have this data escaped and this option prevents them from being double encoded, thus corrupting the data.
+- A `queryString` entry with an empty `name` is written to the URL as a raw query string segment, with no `name=` part. This is how OpenAPI 3.2 `in: querystring` parameters with a media type like `application/json` are serialized (`?%7B%22flag%22%3Anull%7D`). When a request has one, its whole query string goes into the URL that every target emits, including targets that would otherwise pass query parameters through a client library's params option.
 - Does not support the `insecureSkipVerify` option on `go:native`, `node:native`, `ruby:native`, and `shell:curl` as we don't want snippets generated for our users to bypass SSL certificate verification.
 - Includes a full plugin system, `#addClientPlugin`, for quick installation of a target client.
 - Node

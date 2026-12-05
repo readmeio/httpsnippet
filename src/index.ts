@@ -68,6 +68,12 @@ export interface HTTPSnippetOptions {
   harIsAlreadyEncoded?: boolean;
 }
 
+/**
+ * Percent-encode a string per RFC 3986, matching how `qs` encodes query string values.
+ */
+const encodeRFC3986 = (value: string) =>
+  encodeURIComponent(value).replace(/[!'()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+
 const isHarEntry = (value: any): value is HarEntry =>
   typeof value === 'object' &&
   'log' in value &&
@@ -166,9 +172,22 @@ export class HTTPSnippet {
       allHeaders: {},
     };
 
+    // A query string entry with an empty name is a raw query string segment, written to the URL
+    // as-is with no `name=` part. OpenAPI 3.2 `in: querystring` parameters with a media type other
+    // than `application/x-www-form-urlencoded` (like `application/json`) serialize this way.
+    const rawQuerySegments: string[] = [];
+    const namedQueryString: HarRequest['queryString'] = [];
+    request.queryString?.forEach(param => {
+      if (param.name !== '') {
+        namedQueryString.push(param);
+      } else if (param.value) {
+        rawQuerySegments.push(options.harIsAlreadyEncoded ? param.value : encodeRFC3986(param.value));
+      }
+    });
+
     // construct query objects
-    if (request?.queryString.length) {
-      request.queryObj = request.queryString.reduce(reducer, {});
+    if (namedQueryString.length) {
+      request.queryObj = namedQueryString.reduce(reducer, {});
     }
 
     // construct headers objects
@@ -305,16 +324,22 @@ export class HTTPSnippet {
     }; //?
 
     // reset uriObj values for a clean url
-    let search: string;
-    if (options.harIsAlreadyEncoded) {
-      search = queryStringify(request.queryObj, {
-        encode: false,
+    const search = [
+      queryStringify(request.queryObj, {
         indices: false,
-      });
-    } else {
-      search = queryStringify(request.queryObj, {
-        indices: false,
-      });
+        ...(options.harIsAlreadyEncoded ? { encode: false } : {}),
+      }),
+      ...rawQuerySegments,
+    ]
+      .filter(Boolean)
+      .join('&');
+
+    // A raw query string segment can't be expressed as a key/value map, so when there is one the
+    // entire query string lives in the URL: `url` keeps it and `queryObj` is emptied. Targets that
+    // hand `queryObj` to a client library's params option then send the URL as-is.
+    const hasRawQuery = rawQuerySegments.length > 0;
+    if (hasRawQuery) {
+      request.queryObj = {};
     }
 
     const uriObj = {
@@ -324,17 +349,24 @@ export class HTTPSnippet {
       path: search ? `${urlWithParsedQuery.pathname}?${search}` : urlWithParsedQuery.pathname,
     };
 
-    // keep the base url clean of queryString
-    const url = urlFormat({
-      ...urlWithParsedQuery,
-      query: null,
-      search: null,
-    });
-
     const fullUrl = urlFormat({
       ...urlWithParsedQuery,
       ...uriObj,
     });
+
+    // `href` otherwise holds the original HAR URL, which doesn't have the raw segment.
+    if (hasRawQuery) {
+      uriObj.href = fullUrl;
+    }
+
+    // keep the base url clean of queryString, unless it has a raw segment (see above)
+    const url = hasRawQuery
+      ? fullUrl
+      : urlFormat({
+          ...urlWithParsedQuery,
+          query: null,
+          search: null,
+        });
 
     return {
       ...request,
