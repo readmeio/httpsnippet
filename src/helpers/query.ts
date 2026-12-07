@@ -115,12 +115,7 @@ export function buildQuery(
  * Faraday does not use this. A nil param is the bare key, and Faraday would
  * parse `[]` in the URL as nesting.
  */
-export function paramsForClient({
-  url,
-  fullUrl,
-  queryObj,
-  rawQuery,
-}: ClientQuery): {
+export function paramsForClient({ url, fullUrl, queryObj, rawQuery }: ClientQuery): {
   query: ReducedHelperObject;
   url: string;
 } {
