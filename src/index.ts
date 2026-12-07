@@ -43,7 +43,7 @@ export interface RequestExtras {
     paramsObj?: ReducedHelperObject;
   };
   queryObj: ReducedHelperObject;
-  /** Percent-encoded query segments with an empty HAR name. Not part of `queryObj`. */
+  /** Valueless query segments from the request URL, as written there. Not part of `queryObj`. */
   rawQuery: string[];
   uriObj: UrlWithParsedQuery;
 }
@@ -297,13 +297,8 @@ export class HTTPSnippet {
 
     const urlWithParsedQuery = urlParse(request.url, true, true); //?
 
-    // Named params stay in `queryObj`. Nameless entries and valueless URL
-    // segments are raw, and a segment listed in both places is kept once.
-    const { queryObj, rawQuery } = buildQuery(
-      request.queryString,
-      urlWithParsedQuery.search,
-      Boolean(options.harIsAlreadyEncoded),
-    );
+    // Named params stay in `queryObj`. Valueless URL segments are raw.
+    const { queryObj, rawQuery } = buildQuery(request.queryString, urlWithParsedQuery.search);
 
     // reset uriObj values for a clean url
     const search = [

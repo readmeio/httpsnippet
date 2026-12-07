@@ -9,10 +9,10 @@ module.exports = {
       {
         request: {
           method: 'GET',
-          url: 'https://httpbin.org/anything',
-          httpVersion: 'HTTP/1.1',
           // Repeated named params beside an OpenAPI 3.2 `in: querystring` value. The raw segment has
           // no `name=` part, and the named params stay repeated.
+          url: 'https://httpbin.org/anything?%7B%22a%22%3A1%7D',
+          httpVersion: 'HTTP/1.1',
           queryString: [
             {
               name: 'id',
@@ -21,10 +21,6 @@ module.exports = {
             {
               name: 'id',
               value: '2',
-            },
-            {
-              name: '',
-              value: '{"a":1}',
             },
           ],
         },

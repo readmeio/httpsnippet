@@ -17,30 +17,6 @@ interface QueryParam {
 }
 
 /**
- * Percent-encode a string per RFC 3986, matching how `qs` encodes query values.
- */
-function encodeRFC3986(value: string) {
-  return encodeURIComponent(value).replace(/[!'()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
-}
-
-/**
- * True when two wire-format segments are the same value. Hex digits may differ
- * in case (`%7B` and `%7b`). A `+` is not a space here: raw segments keep the
- * bytes from the URL.
- */
-function sameEncodedSegment(left: string, right: string) {
-  if (left === right) {
-    return true;
-  }
-
-  try {
-    return decodeURIComponent(left) === decodeURIComponent(right);
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Split a URL `search` into `name=value` pairs and valueless segments.
  * `url.parse` stores a valueless segment as an empty-string param, and `qs`
  * then writes `name=`. The segment is raw and has to stay as it appeared.
@@ -64,39 +40,15 @@ function splitUrlSearch(search: string | null) {
 
 /**
  * Named params come from `queryString`, then from the URL. The URL wins on a
- * shared key.
- *
- * A nameless `queryString` entry and a valueless URL segment are the same raw
- * segment. A HAR lists it in both places; the URL copy is not added again.
+ * shared key. Valueless URL segments are raw and are written back as-is.
  */
 export function buildQuery(
   queryString: readonly QueryParam[] | undefined,
   urlSearch: string | null,
-  harIsAlreadyEncoded: boolean,
 ): { queryObj: ReducedHelperObject; rawQuery: string[] } {
-  const rawQuery: string[] = [];
-  const namedParams: QueryParam[] = [];
+  const { named, raw: rawQuery } = splitUrlSearch(urlSearch);
 
-  queryString?.forEach(param => {
-    if (param.name !== '') {
-      namedParams.push(param);
-      return;
-    }
-
-    if (param.value) {
-      rawQuery.push(harIsAlreadyEncoded ? param.value : encodeRFC3986(param.value));
-    }
-  });
-
-  const { named, raw: urlRaw } = splitUrlSearch(urlSearch);
-  for (const segment of urlRaw) {
-    const alreadyListed = rawQuery.some(existing => sameEncodedSegment(existing, segment));
-    if (!alreadyListed) {
-      rawQuery.push(segment);
-    }
-  }
-
-  const queryObj: ReducedHelperObject = namedParams.reduce(reducer, {});
+  const queryObj: ReducedHelperObject = (queryString ?? []).reduce(reducer, {});
   if (named) {
     for (const [key, value] of Object.entries(parseQuery(named))) {
       if (value !== undefined) {
