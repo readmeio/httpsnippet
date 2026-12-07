@@ -1,6 +1,6 @@
 {
   "name": "@readme/httpsnippet",
-  "version": "11.4.1",
+  "version": "11.5.0",
   "description": "HTTP Request snippet generator for *most* languages",
   "keywords": [
     "api",
