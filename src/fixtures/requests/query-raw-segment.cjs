@@ -9,14 +9,18 @@ module.exports = {
       {
         request: {
           method: 'GET',
-          url: 'https://httpbin.org/anything',
+          // Repeated named params beside an OpenAPI 3.2 `in: querystring` value. The raw segment has
+          // no `name=` part, and the named params stay repeated.
+          url: 'https://httpbin.org/anything?%7B%22a%22%3A1%7D',
           httpVersion: 'HTTP/1.1',
-          // An OpenAPI 3.2 `in: querystring` parameter serialized as `application/json`: the whole
-          // query string is the value, with no `name=` part.
           queryString: [
             {
-              name: '',
-              value: '%7B%22numbers%22%3A%5B1%2C2%5D%2C%22flag%22%3Anull%7D',
+              name: 'id',
+              value: '1',
+            },
+            {
+              name: 'id',
+              value: '2',
             },
           ],
         },
@@ -35,7 +39,8 @@ module.exports = {
             mimeType: 'application/json',
             text: JSON.stringify({
               args: {
-                '{"numbers":[1,2],"flag":null}': [''],
+                id: ['1', '2'],
+                '{"a":1}': [''],
               },
               data: '',
               files: {},
@@ -43,7 +48,7 @@ module.exports = {
               headers: {},
               json: null,
               method: 'GET',
-              url: 'https://httpbin.org/anything?%7B%22numbers%22%3A%5B1%2C2%5D%2C%22flag%22%3Anull%7D',
+              url: 'https://httpbin.org/anything?id=1&id=2&%7B%22a%22%3A1%7D',
             }),
           },
           headersSize: -1,
