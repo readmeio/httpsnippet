@@ -1,4 +1,4 @@
-FROM node:22-alpine AS node
+FROM node:24-alpine AS node
 FROM rust:alpine3.22
 
 COPY integrations/https-cert/rootCA.pem /root/integration-test.pem
