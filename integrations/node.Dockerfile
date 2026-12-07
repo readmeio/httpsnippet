@@ -1,4 +1,4 @@
-FROM node:22-alpine
+FROM node:24-alpine
 
 COPY integrations/https-cert/rootCA.pem /root/integration-test.pem
 
