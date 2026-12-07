@@ -11,6 +11,7 @@ import type { Client } from '../../index.js';
 
 import { CodeBuilder } from '../../../helpers/code-builder.js';
 import { getHeader, getHeaderName, hasHeader } from '../../../helpers/headers.js';
+import { paramsForClient } from '../../../helpers/query.js';
 import { convertType } from '../helpers.js';
 
 export interface Http2Options {
@@ -27,10 +28,11 @@ export const http2: Client<Http2Options> = {
     description: 'PHP with pecl/http v2',
     extname: '.php',
   },
-  convert: ({ postData, headersObj, method, queryObj, cookiesObj, url }, options = {}) => {
+  convert: ({ postData, headersObj, method, queryObj, rawQuery, cookiesObj, url, fullUrl }, options = {}) => {
     const { closingTag = false, indent = '  ', noTags = false, shortTags = false } = options;
 
     const { push, blank, join } = new CodeBuilder({ indent });
+    const { url: requestUrl, query } = paramsForClient({ url, fullUrl, queryObj, rawQuery });
     let hasBody = false;
 
     if (!noTags) {
@@ -115,7 +117,7 @@ export const http2: Client<Http2Options> = {
         }
     }
 
-    push(`$request->setRequestUrl(${convertType(url)});`);
+    push(`$request->setRequestUrl(${convertType(requestUrl)});`);
     push(`$request->setRequestMethod(${convertType(method)});`);
 
     if (hasBody) {
@@ -123,8 +125,8 @@ export const http2: Client<Http2Options> = {
       blank();
     }
 
-    if (Object.keys(queryObj).length) {
-      push(`$request->setQuery(new http\\QueryString(${convertType(queryObj, indent)}));`);
+    if (Object.keys(query).length) {
+      push(`$request->setQuery(new http\\QueryString(${convertType(query, indent)}));`);
       blank();
     }
 

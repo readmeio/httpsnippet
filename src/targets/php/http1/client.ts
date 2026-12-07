@@ -10,6 +10,7 @@
 import type { Client } from '../../index.js';
 
 import { CodeBuilder } from '../../../helpers/code-builder.js';
+import { paramsForClient } from '../../../helpers/query.js';
 import { convertType, supportedMethods } from '../helpers.js';
 
 export interface Http1Options {
@@ -26,10 +27,11 @@ export const http1: Client<Http1Options> = {
     description: 'PHP with pecl/http v1',
     extname: '.php',
   },
-  convert: ({ method, url, postData, queryObj, headersObj, cookiesObj }, options = {}) => {
+  convert: ({ method, url, fullUrl, postData, queryObj, rawQuery, headersObj, cookiesObj }, options = {}) => {
     const { closingTag = false, indent = '  ', noTags = false, shortTags = false } = options;
 
     const { push, blank, join } = new CodeBuilder({ indent });
+    const { url: requestUrl, query } = paramsForClient({ url, fullUrl, queryObj, rawQuery });
 
     if (!noTags) {
       push(shortTags ? '<?' : '<?php');
@@ -41,7 +43,7 @@ export const http1: Client<Http1Options> = {
     }
 
     push('$request = new HttpRequest();');
-    push(`$request->setUrl(${convertType(url)});`);
+    push(`$request->setUrl(${convertType(requestUrl)});`);
 
     if (supportedMethods.includes(method.toUpperCase() as (typeof supportedMethods)[number])) {
       push(`$request->setMethod(HTTP_METH_${method.toUpperCase()});`);
@@ -51,8 +53,8 @@ export const http1: Client<Http1Options> = {
 
     blank();
 
-    if (Object.keys(queryObj).length) {
-      push(`$request->setQueryData(${convertType(queryObj, indent)});`);
+    if (Object.keys(query).length) {
+      push(`$request->setQueryData(${convertType(query, indent)});`);
       blank();
     }
 

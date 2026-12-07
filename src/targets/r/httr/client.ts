@@ -12,6 +12,7 @@ import type { Client } from '../../index.js';
 import { CodeBuilder } from '../../../helpers/code-builder.js';
 import { escapeForDoubleQuotes, escapeForSingleQuotes } from '../../../helpers/escape.js';
 import { getHeader } from '../../../helpers/headers.js';
+import { paramsForClient } from '../../../helpers/query.js';
 
 export const httr: Client = {
   info: {
@@ -21,27 +22,25 @@ export const httr: Client = {
     description: 'httr: Tools for Working with URLs and HTTP',
     extname: '.r',
   },
-  convert: ({ url, queryObj, queryString, postData, allHeaders, method }) => {
+  convert: ({ url, fullUrl, queryObj, rawQuery, postData, allHeaders, method }) => {
     // Start snippet
     const { push, blank, join } = new CodeBuilder();
+    const { url: requestUrl, query: qs } = paramsForClient({ url, fullUrl, queryObj, rawQuery });
 
     // Import httr
     push('library(httr)');
     blank();
 
     // Set URL
-    push(`url <- "${url}"`);
+    push(`url <- "${requestUrl}"`);
     blank();
 
     // Construct query string
-    const qs = queryObj;
-    delete queryObj.key;
-
     const queryCount = Object.keys(qs).length;
-    if (queryString.length === 1) {
+    if (queryCount === 1) {
       push(`queryString <- list(${Object.keys(qs)} = "${Object.values(qs).toString()}")`);
       blank();
-    } else if (queryString.length > 1) {
+    } else if (queryCount > 1) {
       push('queryString <- list(');
 
       Object.keys(qs).forEach((query, i) => {
@@ -116,7 +115,7 @@ export const httr: Client = {
       request += ', body = payload';
     }
 
-    if (queryString.length) {
+    if (queryCount) {
       request += ', query = queryString';
     }
 

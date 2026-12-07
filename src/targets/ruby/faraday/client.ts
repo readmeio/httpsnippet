@@ -3,6 +3,14 @@ import type { Client } from '../../index.js';
 import { CodeBuilder } from '../../../helpers/code-builder';
 import { escapeForSingleQuotes } from '../../../helpers/escape';
 
+function safeDecode(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export const faraday: Client = {
   info: {
     key: 'faraday',
@@ -11,7 +19,7 @@ export const faraday: Client = {
     description: 'Faraday HTTP client',
     extname: '.rb',
   },
-  convert: ({ uriObj, queryObj, method: rawMethod, postData, allHeaders }) => {
+  convert: ({ uriObj, queryObj, rawQuery, method: rawMethod, postData, allHeaders }) => {
     const { push, blank, join } = new CodeBuilder();
 
     // To support custom methods we check for the supported methods
@@ -78,6 +86,12 @@ export const faraday: Client = {
       } else {
         push(`  req.params['${name}'] = '${value}'`);
       }
+    });
+
+    // Faraday parses `[]` inside a query string as nesting, so a raw segment has to be a literal
+    // param. A nil value is written as the key alone, with no `=`.
+    rawQuery.forEach(segment => {
+      push(`  req.params['${escapeForSingleQuotes(safeDecode(segment))}'] = nil`);
     });
 
     switch (postData.mimeType) {

@@ -11,6 +11,7 @@ import type { Client } from '../../index.js';
 
 import { CodeBuilder } from '../../../helpers/code-builder.js';
 import { getHeader, getHeaderName } from '../../../helpers/headers.js';
+import { paramsForClient } from '../../../helpers/query.js';
 
 class Keyword {
   name = '';
@@ -114,8 +115,9 @@ export const clj_http: Client = {
     description: 'An idiomatic clojure http client wrapping the apache client.',
     extname: '.clj',
   },
-  convert: ({ queryObj, method, postData, url, allHeaders }, options) => {
+  convert: ({ queryObj, rawQuery, method, postData, url, fullUrl, allHeaders }, options) => {
     const { push, join } = new CodeBuilder({ indent: options?.indent });
+    const { url: requestUrl, query } = paramsForClient({ url, fullUrl, queryObj, rawQuery });
     const methods = ['get', 'post', 'put', 'delete', 'patch', 'head', 'options'];
     method = method.toLowerCase();
 
@@ -126,7 +128,7 @@ export const clj_http: Client = {
 
     const params: Record<string, any> = {
       headers: allHeaders,
-      'query-params': queryObj,
+      'query-params': query,
     };
 
     switch (postData.mimeType) {
@@ -201,11 +203,11 @@ export const clj_http: Client = {
     push("(require '[clj-http.client :as client])\n");
 
     if (objEmpty(filterEmpty(params))) {
-      push(`(client/${method} "${url}")`);
+      push(`(client/${method} "${requestUrl}")`);
     } else {
-      const padding = 11 + method.length + url.length;
+      const padding = 11 + method.length + requestUrl.length;
       const formattedParams = padBlock(padding, jsToEdn(filterEmpty(params)));
-      push(`(client/${method} "${url}" ${formattedParams})`);
+      push(`(client/${method} "${requestUrl}" ${formattedParams})`);
     }
 
     return join();
