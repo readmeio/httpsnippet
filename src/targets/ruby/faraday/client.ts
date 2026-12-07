@@ -3,13 +3,13 @@ import type { Client } from '../../index.js';
 import { CodeBuilder } from '../../../helpers/code-builder';
 import { escapeForSingleQuotes } from '../../../helpers/escape';
 
-const safeDecode = (value: string) => {
+function safeDecode(value: string) {
   try {
     return decodeURIComponent(value);
   } catch {
     return value;
   }
-};
+}
 
 export const faraday: Client = {
   info: {

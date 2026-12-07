@@ -19,15 +19,16 @@ interface QueryParam {
 /**
  * Percent-encode a string per RFC 3986, matching how `qs` encodes query values.
  */
-const encodeRFC3986 = (value: string) =>
-  encodeURIComponent(value).replace(/[!'()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+function encodeRFC3986(value: string) {
+  return encodeURIComponent(value).replace(/[!'()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+}
 
 /**
  * True when two wire-format segments are the same value. Hex digits may differ
  * in case (`%7B` and `%7b`). A `+` is not a space here: raw segments keep the
  * bytes from the URL.
  */
-const sameEncodedSegment = (left: string, right: string) => {
+function sameEncodedSegment(left: string, right: string) {
   if (left === right) {
     return true;
   }
@@ -37,14 +38,14 @@ const sameEncodedSegment = (left: string, right: string) => {
   } catch {
     return false;
   }
-};
+}
 
 /**
  * Split a URL `search` into `name=value` pairs and valueless segments.
  * `url.parse` stores a valueless segment as an empty-string param, and `qs`
  * then writes `name=`. The segment is raw and has to stay as it appeared.
  */
-const splitUrlSearch = (search: string | null) => {
+function splitUrlSearch(search: string | null) {
   const query = search?.startsWith('?') ? search.slice(1) : (search ?? '');
   const named: string[] = [];
   const raw: string[] = [];
@@ -59,7 +60,7 @@ const splitUrlSearch = (search: string | null) => {
   }
 
   return { named: named.join('&'), raw };
-};
+}
 
 /**
  * Named params come from `queryString`, then from the URL. The URL wins on a
@@ -68,11 +69,11 @@ const splitUrlSearch = (search: string | null) => {
  * A nameless `queryString` entry and a valueless URL segment are the same raw
  * segment. A HAR lists it in both places; the URL copy is not added again.
  */
-export const buildQuery = (
+export function buildQuery(
   queryString: readonly QueryParam[] | undefined,
   urlSearch: string | null,
   harIsAlreadyEncoded: boolean,
-): { queryObj: ReducedHelperObject; rawQuery: string[] } => {
+): { queryObj: ReducedHelperObject; rawQuery: string[] } {
   const rawQuery: string[] = [];
   const namedParams: QueryParam[] = [];
 
@@ -105,7 +106,7 @@ export const buildQuery = (
   }
 
   return { queryObj, rawQuery };
-};
+}
 
 /**
  * A client that rebuilds the query from a params map cannot represent a raw
@@ -114,7 +115,7 @@ export const buildQuery = (
  * Faraday does not use this. A nil param is the bare key, and Faraday would
  * parse `[]` in the URL as nesting.
  */
-export const paramsForClient = ({
+export function paramsForClient({
   url,
   fullUrl,
   queryObj,
@@ -122,10 +123,10 @@ export const paramsForClient = ({
 }: ClientQuery): {
   query: ReducedHelperObject;
   url: string;
-} => {
+} {
   if (rawQuery.length) {
     return { url: fullUrl, query: {} };
   }
 
   return { url, query: queryObj };
-};
+}
