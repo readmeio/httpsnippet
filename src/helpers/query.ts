@@ -1,7 +1,5 @@
 import type { ReducedHelperObject } from './reducer.js';
 
-import { parse as parseQuery } from 'node:querystring';
-
 import { reducer } from './reducer.js';
 
 export interface ClientQuery {
@@ -50,10 +48,16 @@ export function buildQuery(
 
   const queryObj: ReducedHelperObject = (queryString ?? []).reduce(reducer, {});
   if (named) {
-    for (const [key, value] of Object.entries(parseQuery(named))) {
-      if (value !== undefined) {
-        queryObj[key] = value;
-      }
+    // `URLSearchParams` is used over `node:querystring` because some browser bundlers (like
+    // Storybook's) can't resolve `node:querystring`. Both decode `+` as a space, and the reducer
+    // collects a repeated key into an array like `querystring.parse` does.
+    const urlParams = Array.from(new URLSearchParams(named), ([name, value]) => ({ name, value })).reduce(
+      reducer,
+      Object.create(null) as ReducedHelperObject,
+    );
+
+    for (const [key, value] of Object.entries(urlParams)) {
+      queryObj[key] = value;
     }
   }
 
