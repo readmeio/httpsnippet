@@ -1,3 +1,5 @@
+import { escapeForDoubleQuotes } from '../../helpers/escape.js';
+
 /**
  * Create a string corresponding to a Dictionary or Array literal representation with pretty option
  * and indentation.
@@ -56,7 +58,7 @@ export const literalRepresentation = (value: any, opts: Record<string, any>, ind
       const keyValuePairs = [];
       // oxlint-disable-next-line guard-for-in
       for (const key in value) {
-        keyValuePairs.push(`"${key}": ${literalRepresentation(value[key], opts, indentLevel)}`);
+        keyValuePairs.push(`"${escapeForDoubleQuotes(key)}": ${literalRepresentation(value[key], opts, indentLevel)}`);
       }
 
       return concatValues('object', keyValuePairs, opts.pretty && keyValuePairs.length > 1, opts.indent, indentLevel);
@@ -72,6 +74,6 @@ export const literalRepresentation = (value: any, opts: Record<string, any>, ind
       if (value === null || value === undefined) {
         return '';
       }
-      return `"${value.toString().replace(/"/g, '\\"')}"`;
+      return `"${escapeForDoubleQuotes(value)}"`;
   }
 };

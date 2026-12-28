@@ -6,6 +6,16 @@ import { getHeader } from '../../helpers/headers.js';
 
 export type PowershellCommand = 'Invoke-RestMethod' | 'Invoke-WebRequest';
 
+/**
+ * Write a literal string. Two quotes are an escaped quote, and PowerShell also reads curly single quotes as quotes.
+ */
+const quote = (value: any) => `'${String(value).replace(/['\u2018-\u201B]/g, '$&$&')}'`;
+
+/**
+ * Escape a string for double quotes, in which `$` starts a variable or expression.
+ */
+const escapeForDoubleQuotes = (value: any) => escapeString(value, { escapeChar: '`' }).replace(/\$/g, '`$&');
+
 export const generatePowershellConvert = (command: PowershellCommand): Converter<object> => {
   const convert: Converter<object> = ({ method, headersObj, cookies, uriObj, fullUrl, postData, allHeaders }) => {
     const { push, join } = new CodeBuilder();
@@ -26,7 +36,7 @@ export const generatePowershellConvert = (command: PowershellCommand): Converter
       headers.forEach(key => {
         if (key !== 'connection') {
           // Not allowed
-          push(`$headers.Add("${key}", "${escapeString(headersObj[key], { escapeChar: '`' })}")`);
+          push(`$headers.Add("${key}", "${escapeForDoubleQuotes(headersObj[key])}")`);
         }
       });
       commandOptions.push('-Headers $headers');
@@ -39,8 +49,8 @@ export const generatePowershellConvert = (command: PowershellCommand): Converter
       cookies.forEach(cookie => {
         push('$cookie = New-Object System.Net.Cookie');
 
-        push(`$cookie.Name = '${cookie.name}'`);
-        push(`$cookie.Value = '${cookie.value}'`);
+        push(`$cookie.Name = ${quote(cookie.name)}`);
+        push(`$cookie.Value = ${quote(cookie.value)}`);
         push(`$cookie.Domain = '${uriObj.host}'`);
 
         push('$session.Cookies.Add($cookie)');
@@ -49,13 +59,14 @@ export const generatePowershellConvert = (command: PowershellCommand): Converter
     }
 
     if (postData.text) {
-      commandOptions.push(
-        `-ContentType '${escapeString(getHeader(allHeaders, 'content-type'), { delimiter: "'", escapeChar: '`' })}'`,
-      );
-      commandOptions.push(`-Body '${postData.text}'`);
+      const contentType = getHeader(allHeaders, 'content-type');
+      if (contentType) {
+        commandOptions.push(`-ContentType ${quote(contentType)}`);
+      }
+      commandOptions.push(`-Body ${quote(postData.text)}`);
     }
 
-    push(`$response = ${command} -Uri '${fullUrl}' -Method ${method} ${commandOptions.join(' ')}`.trim());
+    push(`$response = ${command} -Uri ${quote(fullUrl)} -Method ${method} ${commandOptions.join(' ')}`.trim());
     return join();
   };
   return convert;
